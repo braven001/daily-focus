@@ -58,6 +58,8 @@ function createEmptyState() {
     settings: { activeCycle: 1, activeWeek: 1, updatedAt: Date.now() },
     defaultExercises: buildDefaultExercises(),
     defaultExercisesUpdatedAt: {},
+    customRestSec: {},
+    customRestUpdatedAt: {},
     customExercises: {},
     habits: {},
     optionalVisible: {},
@@ -96,6 +98,7 @@ let restInterval = null;
 let restRemaining = 0;
 let pushTimer = null;
 let toastTimer = null;
+let editingRestSlotId = null;
 
 // DOM refs
 const todayView = document.getElementById("todayView");
@@ -527,12 +530,74 @@ function getPreviousWeekSummary(cycleNum, weekNum, slot) {
   return `Last week (${prevRec.exercise}): ${w} × ${reps}`;
 }
 
+function getSlotRestSec(slot) {
+  return Number(state.customRestSec?.[slot.slotId]) || slot.restSec;
+}
+
+function setSlotRestSec(slot, seconds) {
+  state.customRestSec = state.customRestSec || {};
+  state.customRestUpdatedAt = state.customRestUpdatedAt || {};
+  if (seconds === null) {
+    delete state.customRestSec[slot.slotId];
+  } else {
+    state.customRestSec[slot.slotId] = Math.max(10, Math.min(900, Math.round(Number(seconds))));
+  }
+  state.customRestUpdatedAt[slot.slotId] = Date.now();
+  saveState(true);
+}
+
+function isCycleLogged(cObj) {
+  if (!cObj?.weeks) return false;
+  for (const wk of Object.values(cObj.weeks)) {
+    for (const sl of Object.values(wk?.slots || {})) {
+      if ((sl.exerciseUpdatedAt || 0) > 0) return true;
+      if (Array.isArray(sl.sets) && sl.sets.some((s) => s.done || s.weight || s.reps)) return true;
+    }
+  }
+  return false;
+}
+
+function getHighestLoggedCycle() {
+  let highest = 1;
+  for (const [cKey, cObj] of Object.entries(state.cycles || {})) {
+    if (isCycleLogged(cObj)) {
+      highest = Math.max(highest, Number(cKey) || 1);
+    }
+  }
+  return highest;
+}
+
+function pruneEmptyTrailingCycles(keepUpTo) {
+  for (const [cKey, cObj] of Object.entries(state.cycles || {})) {
+    const num = Number(cKey);
+    if (num > keepUpTo && !isCycleLogged(cObj)) {
+      delete state.cycles[cKey];
+    }
+  }
+}
+
+function setActiveCycle(targetCycle, resetWeekIfNew = false) {
+  const next = Math.max(1, Number(targetCycle) || 1);
+  state.settings.activeCycle = next;
+  if (resetWeekIfNew) state.settings.activeWeek = 1;
+  state.settings.updatedAt = Date.now();
+  pruneEmptyTrailingCycles(Math.max(next, getHighestLoggedCycle()));
+  saveState(true);
+  renderGym();
+}
+
 function renderGym() {
   const cNum = state.settings.activeCycle || 1;
   const wNum = state.settings.activeWeek || 1;
   const pInfo = PERIODIZATION_WEEKS[String(wNum)];
   const daySplit = WORKOUT_SPLIT.find((d) => d.dayKey === selectedGymDayKey) || WORKOUT_SPLIT[0];
   const isWeekendNow = !getSplitForDateKey(localDateKey());
+  const maxCycle = Math.max(cNum, getHighestLoggedCycle(), 1);
+
+  const cycleOptionsHtml = Array.from({ length: maxCycle }, (_, i) => {
+    const n = i + 1;
+    return `<option value="${n}" ${n === cNum ? "selected" : ""}>Cycle ${n}</option>`;
+  }).join("") + `<option value="__NEW__">+ Start Cycle ${maxCycle + 1}</option>`;
 
   const weekPillsHtml = [1, 2, 3, 4, 5, 6, 7].map((w) => {
     const label = w === 7 ? "W7 Deload" : `W${w}`;
@@ -547,16 +612,36 @@ function renderGym() {
     </button>
   `).join("");
 
+  const REST_PRESETS = [45, 60, 90, 120, 150, 180, 240, 300];
+
   const cardsHtml = daySplit.slots.map((slot) => {
     const rec = ensureSlotRecord(cNum, wNum, slot);
     const targetSets = slot.setsByMode[pInfo.setMode];
     const options = getSlotOptions(slot.category, rec.exercise);
     const videoUrl = findVideoForExercise(slot.category, rec.exercise);
     const prevSummary = getPreviousWeekSummary(cNum, wNum, slot);
+    const restSec = getSlotRestSec(slot);
+    const isEditingRest = editingRestSlotId === slot.slotId;
 
     const optionsHtml = options.map((opt) =>
       `<option value="${opt.name.replace(/"/g, "&quot;")}" ${opt.name === rec.exercise ? "selected" : ""}>${opt.name}</option>`
     ).join("") + `<option value="__CUSTOM__">+ Add custom exercise...</option>`;
+
+    const restEditorHtml = isEditingRest ? `
+      <div class="rest-editor-box" data-slot-id="${slot.slotId}">
+        <div class="rest-presets">
+          ${REST_PRESETS.map((sec) => `
+            <button class="rest-preset-chip ${sec === restSec ? "active" : ""}" data-sec="${sec}" type="button">${formatRest(sec)}</button>
+          `).join("")}
+        </div>
+        <div class="rest-custom-row">
+          <input class="rest-sec-input" type="number" inputmode="numeric" min="10" max="900" value="${restSec}" aria-label="Rest seconds">
+          <span class="habit-sub">sec</span>
+          <button class="mini-btn primary save-rest-btn" type="button">Save</button>
+          <button class="mini-btn reset-rest-btn" type="button">Default (${formatRest(slot.restSec)})</button>
+        </div>
+      </div>
+    ` : "";
 
     const setsHtml = Array.from({ length: targetSets }, (_, idx) => {
       const s = rec.sets[idx] || { weight: "", reps: "", done: false };
@@ -581,10 +666,14 @@ function renderGym() {
         <div class="ex-top">
           <span class="slot-tag">${slot.label} · ${targetSets} × ${slot.repRange}</span>
           <div class="ex-actions">
-            <button class="mini-btn start-rest-btn" data-rest="${slot.restSec}" type="button">⏱ ${formatRest(slot.restSec)}</button>
+            <div class="rest-pill-group">
+              <button class="mini-btn start-rest-btn" data-rest="${restSec}" type="button">⏱ ${formatRest(restSec)}</button>
+              <button class="mini-btn edit-rest-btn ${isEditingRest ? "primary" : ""}" data-slot-id="${slot.slotId}" type="button" aria-label="Edit rest timer">✎</button>
+            </div>
             ${videoUrl ? `<a class="video-link" href="${videoUrl}" target="_blank" rel="noopener">▶ Video</a>` : ""}
           </div>
         </div>
+        ${restEditorHtml}
         <select class="exercise-select" data-slot-id="${slot.slotId}" data-category="${slot.category}">
           ${optionsHtml}
         </select>
@@ -597,8 +686,12 @@ function renderGym() {
   gymView.innerHTML = `
     <section class="card">
       <div class="card-head">
-        <h2 class="card-title">📈 Cycle ${cNum} · Lyle McDonald Split</h2>
-        <button id="newCycleBtn" class="mini-btn" type="button">Start Cycle ${cNum + 1}</button>
+        <h2 class="card-title">📈 Lyle McDonald Split</h2>
+        <div class="cycle-nav">
+          <button id="prevCycleBtn" class="mini-btn" type="button" ${cNum <= 1 ? "disabled" : ""} aria-label="Previous cycle">‹</button>
+          <select id="cycleSelect" class="cycle-select" aria-label="Select mesocycle">${cycleOptionsHtml}</select>
+          <button id="nextCycleBtn" class="mini-btn" type="button" aria-label="Next cycle">›</button>
+        </div>
       </div>
       <div class="week-strip">${weekPillsHtml}</div>
       <div class="phase-banner ${wNum === 7 ? "deload" : ""}">
@@ -625,21 +718,76 @@ function renderGym() {
   gymView.querySelectorAll(".day-tab").forEach((btn) => {
     btn.onclick = () => {
       selectedGymDayKey = btn.dataset.day;
+      editingRestSlotId = null;
       renderGym();
     };
   });
 
-  document.getElementById("newCycleBtn").onclick = () => {
-    state.settings.activeCycle = cNum + 1;
-    state.settings.activeWeek = 1;
-    state.settings.updatedAt = Date.now();
-    saveState(true);
-    showToast(`Started Cycle ${cNum + 1} (Week 1)`);
-    renderGym();
+  document.getElementById("prevCycleBtn").onclick = () => {
+    if (cNum > 1) setActiveCycle(cNum - 1, false);
+  };
+  document.getElementById("nextCycleBtn").onclick = () => {
+    const next = cNum + 1;
+    const isNew = next > maxCycle;
+    setActiveCycle(next, isNew);
+    if (isNew) showToast(`Started Cycle ${next} (Week 1)`);
+  };
+  document.getElementById("cycleSelect").onchange = (e) => {
+    const val = e.target.value;
+    if (val === "__NEW__") {
+      const next = maxCycle + 1;
+      setActiveCycle(next, true);
+      showToast(`Started Cycle ${next} (Week 1)`);
+    } else {
+      setActiveCycle(Number(val), false);
+    }
   };
 
   gymView.querySelectorAll(".start-rest-btn").forEach((btn) => {
     btn.onclick = () => startRestTimer(Number(btn.dataset.rest));
+  });
+
+  gymView.querySelectorAll(".edit-rest-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const sid = btn.dataset.slotId;
+      editingRestSlotId = editingRestSlotId === sid ? null : sid;
+      renderGym();
+    };
+  });
+
+  gymView.querySelectorAll(".rest-editor-box").forEach((box) => {
+    const sid = box.dataset.slotId;
+    const slot = daySplit.slots.find((s) => s.slotId === sid);
+    const secInput = box.querySelector(".rest-sec-input");
+
+    box.querySelectorAll(".rest-preset-chip").forEach((chip) => {
+      chip.onclick = () => {
+        const sec = Number(chip.dataset.sec);
+        setSlotRestSec(slot, sec);
+        editingRestSlotId = null;
+        showToast(`Rest timer saved: ${formatRest(sec)} ✓`);
+        renderGym();
+      };
+    });
+
+    box.querySelector(".save-rest-btn").onclick = () => {
+      const val = Number(secInput.value);
+      if (!val || val < 10) {
+        showToast("Enter at least 10 seconds");
+        return;
+      }
+      setSlotRestSec(slot, val);
+      editingRestSlotId = null;
+      showToast(`Rest timer saved: ${formatRest(Math.min(900, Math.round(val)))} ✓`);
+      renderGym();
+    };
+
+    box.querySelector(".reset-rest-btn").onclick = () => {
+      setSlotRestSec(slot, null);
+      editingRestSlotId = null;
+      showToast(`Rest timer reset to ${formatRest(slot.restSec)}`);
+      renderGym();
+    };
   });
 
   gymView.querySelectorAll(".exercise-select").forEach((sel) => {
@@ -724,7 +872,7 @@ function renderGym() {
       rec.logsUpdatedAt = Date.now();
       checkBtn.classList.toggle("done", sObj.done);
       if (sObj.done) {
-        startRestTimer(slot.restSec);
+        startRestTimer(getSlotRestSec(slot));
       }
 
       // Auto-mark today's gym day done if all sets in today's workout are checked
@@ -742,16 +890,59 @@ function renderGym() {
   });
 }
 
-function switchTab(tab) {
+function switchTab(tab, swipeDir = "") {
   activeTab = tab;
   const isToday = tab === "today";
   todayView.classList.toggle("hidden", !isToday);
   gymView.classList.toggle("hidden", isToday);
   navToday.classList.toggle("active", isToday);
   navGym.classList.toggle("active", !isToday);
+
+  const targetEl = isToday ? todayView : gymView;
+  targetEl.classList.remove("swipe-in-left", "swipe-in-right");
+  if (swipeDir) {
+    const cls = swipeDir === "right" ? "swipe-in-left" : "swipe-in-right";
+    targetEl.classList.add(cls);
+    setTimeout(() => targetEl.classList.remove(cls), 180);
+  }
+
   if (isToday) renderToday();
   else renderGym();
 }
+
+// Horizontal touch swipe (Today <-> Gym)
+let touchStartX = 0;
+let touchStartY = 0;
+let touchStartTime = 0;
+let ignoreSwipe = false;
+
+document.addEventListener("touchstart", (e) => {
+  if (!e.touches || e.touches.length !== 1 || !syncModalBackdrop.classList.contains("hidden")) {
+    ignoreSwipe = true;
+    return;
+  }
+  const t = e.touches[0];
+  if (t.clientX < 22 || t.clientX > window.innerWidth - 22 || e.target.closest(".week-strip, input, select, textarea")) {
+    ignoreSwipe = true;
+    return;
+  }
+  ignoreSwipe = false;
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+  touchStartTime = Date.now();
+}, { passive: true });
+
+document.addEventListener("touchend", (e) => {
+  if (ignoreSwipe || !e.changedTouches || !e.changedTouches.length) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  const dt = Date.now() - touchStartTime;
+  if (dt < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+    const nextTab = activeTab === "today" ? "gym" : "today";
+    switchTab(nextTab, dx > 0 ? "right" : "left");
+  }
+}, { passive: true });
 
 function renderAll() {
   renderStreak();

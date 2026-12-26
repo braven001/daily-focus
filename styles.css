@@ -751,6 +751,115 @@ button {
   color: #052e16;
 }
 
+/* Mesocycle Stepper */
+.cycle-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cycle-nav .mini-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+}
+
+.cycle-nav .mini-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cycle-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Editable Rest Timer */
+.rest-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.edit-rest-btn {
+  padding: 5px 8px;
+}
+
+.rest-editor-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+
+.rest-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.rest-preset-chip {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rest-preset-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #6ee7b7;
+}
+
+.rest-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rest-sec-input {
+  width: 82px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Swipe Tab Feedback */
+@keyframes slideFromLeft {
+  from { opacity: 0.72; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideFromRight {
+  from { opacity: 0.72; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.swipe-in-left {
+  animation: slideFromLeft 150ms ease-out;
+}
+
+.swipe-in-right {
+  animation: slideFromRight 150ms ease-out;
+}
+
 .hidden {
   display: none !important;
 }

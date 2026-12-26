@@ -94,6 +94,20 @@ export function mergeStates(local, remote) {
     }
   }
 
+  // Merge customRestSec per slot (keep newer)
+  merged.customRestSec = merged.customRestSec || {};
+  merged.customRestUpdatedAt = merged.customRestUpdatedAt || {};
+  if (remote.customRestSec) {
+    for (const [slotId, sec] of Object.entries(remote.customRestSec)) {
+      const rTs = remote.customRestUpdatedAt?.[slotId] || 0;
+      const lTs = merged.customRestUpdatedAt?.[slotId] || 0;
+      if (rTs > lTs && Number(sec) > 0) {
+        merged.customRestSec[slotId] = Number(sec);
+        merged.customRestUpdatedAt[slotId] = rTs;
+      }
+    }
+  }
+
   // Merge habits[dateKey][habitId] = { done, updatedAt }
   merged.habits = merged.habits || {};
   if (remote.habits) {
