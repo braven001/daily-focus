@@ -1,0 +1,910 @@
+import { HABIT_TEMPLATE, PERIODIZATION_WEEKS, EXERCISE_CATALOG, WORKOUT_SPLIT } from "./data.js";
+import {
+  loadSyncConfig,
+  saveSyncConfig,
+  clearSyncConfig,
+  encodePairingCode,
+  decodePairingCode,
+  mergeStates,
+  pullRemoteState,
+  pushRemoteState
+} from "./sync.js";
+
+const STATE_KEY = "df_state_v1";
+
+function localDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function shiftDateKey(dateKey, deltaDays) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return localDateKey(dt);
+}
+
+function formatFriendlyDate(dateKey) {
+  const today = localDateKey();
+  const yesterday = shiftDateKey(today, -1);
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const base = dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  if (dateKey === today) return `Today, ${base}`;
+  if (dateKey === yesterday) return `Yesterday, ${base}`;
+  return base;
+}
+
+function getSplitForDateKey(dateKey) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dow = new Date(y, m - 1, d).getDay(); // 0=Sun .. 6=Sat
+  return WORKOUT_SPLIT.find((w) => w.weekdayIndex === dow) || null;
+}
+
+function buildDefaultExercises() {
+  const map = {};
+  for (const day of WORKOUT_SPLIT) {
+    for (const slot of day.slots) {
+      map[slot.slotId] = slot.defaultExercise;
+    }
+  }
+  return map;
+}
+
+function createEmptyState() {
+  return {
+    version: 1,
+    settings: { activeCycle: 1, activeWeek: 1, updatedAt: Date.now() },
+    defaultExercises: buildDefaultExercises(),
+    defaultExercisesUpdatedAt: {},
+    customExercises: {},
+    habits: {},
+    optionalVisible: {},
+    gymDays: {},
+    cycles: {}
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if (!raw) return createEmptyState();
+    const parsed = JSON.parse(raw);
+    const base = createEmptyState();
+    return {
+      ...base,
+      ...parsed,
+      settings: { ...base.settings, ...(parsed.settings || {}) },
+      defaultExercises: { ...base.defaultExercises, ...(parsed.defaultExercises || {}) }
+    };
+  } catch {
+    return createEmptyState();
+  }
+}
+
+let state = loadState();
+let syncConfig = loadSyncConfig();
+let syncStatus = syncConfig.url ? "idle" : "local";
+
+let activeTab = "today";
+let selectedDateKey = localDateKey();
+const todaySplit = getSplitForDateKey(localDateKey());
+let selectedGymDayKey = todaySplit ? todaySplit.dayKey : "mon";
+
+let restInterval = null;
+let restRemaining = 0;
+let pushTimer = null;
+let toastTimer = null;
+
+// DOM refs
+const todayView = document.getElementById("todayView");
+const gymView = document.getElementById("gymView");
+const navToday = document.getElementById("navToday");
+const navGym = document.getElementById("navGym");
+const streakBadge = document.getElementById("streakBadge");
+const syncBtn = document.getElementById("syncBtn");
+const restBar = document.getElementById("restBar");
+const restTimeText = document.getElementById("restTimeText");
+const toastEl = document.getElementById("toast");
+
+const syncModalBackdrop = document.getElementById("syncModalBackdrop");
+const tabIphoneBtn = document.getElementById("tabIphoneBtn");
+const tabCloudBtn = document.getElementById("tabCloudBtn");
+const tabIphonePanel = document.getElementById("tabIphonePanel");
+const tabCloudPanel = document.getElementById("tabCloudPanel");
+const syncUrlInput = document.getElementById("syncUrlInput");
+const syncPinInput = document.getElementById("syncPinInput");
+const pastePairInput = document.getElementById("pastePairInput");
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2600);
+}
+
+function saveState(triggerSync = true) {
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  if (triggerSync && syncConfig.url) {
+    schedulePush();
+  }
+}
+
+function updateSyncBadge() {
+  syncBtn.classList.remove("sync-ok", "sync-err");
+  if (!syncConfig.url) {
+    syncBtn.textContent = "☁️ Local";
+    return;
+  }
+  if (syncStatus === "syncing") {
+    syncBtn.textContent = "☁️ Syncing…";
+  } else if (syncStatus === "ok") {
+    syncBtn.textContent = "☁️ Synced ✓";
+    syncBtn.classList.add("sync-ok");
+  } else if (syncStatus === "err") {
+    syncBtn.textContent = "☁️ Offline";
+    syncBtn.classList.add("sync-err");
+  } else {
+    syncBtn.textContent = "☁️ Cloud";
+  }
+}
+
+function schedulePush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => pushNow(), 1100);
+}
+
+async function pullNow(silent = true) {
+  if (!syncConfig.url) return;
+  syncStatus = "syncing";
+  updateSyncBadge();
+  try {
+    const res = await pullRemoteState(syncConfig);
+    if (!res.ok) throw new Error(res.error || "Sync failed");
+    if (res.state) {
+      state = mergeStates(state, res.state);
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+    syncStatus = "ok";
+    updateSyncBadge();
+    if (!silent) showToast("Synced from cloud ✓");
+  } catch (err) {
+    syncStatus = "err";
+    updateSyncBadge();
+    if (!silent) showToast(`Sync issue: ${err.message}`);
+  }
+}
+
+async function pushNow(silent = true) {
+  if (!syncConfig.url) return;
+  syncStatus = "syncing";
+  updateSyncBadge();
+  try {
+    const res = await pushRemoteState(syncConfig, state);
+    if (!res.ok) throw new Error(res.error || "Push failed");
+    syncStatus = "ok";
+    updateSyncBadge();
+    if (!silent) showToast("Saved to cloud ✓");
+  } catch (err) {
+    syncStatus = "err";
+    updateSyncBadge();
+    if (!silent) showToast(`Offline — saved on device`);
+  }
+}
+
+function ensureSlotRecord(cycleNum, weekNum, slot) {
+  const cKey = String(cycleNum);
+  const wKey = String(weekNum);
+  state.cycles[cKey] = state.cycles[cKey] || { weeks: {} };
+  state.cycles[cKey].weeks[wKey] = state.cycles[cKey].weeks[wKey] || { slots: {} };
+  const slotsMap = state.cycles[cKey].weeks[wKey].slots;
+  if (!slotsMap[slot.slotId]) {
+    slotsMap[slot.slotId] = {
+      exercise: state.defaultExercises[slot.slotId] || slot.defaultExercise,
+      exerciseUpdatedAt: 0,
+      logsUpdatedAt: 0,
+      sets: []
+    };
+  }
+  return slotsMap[slot.slotId];
+}
+
+function getSlotOptions(category, currentExercise) {
+  const base = EXERCISE_CATALOG[category] || [];
+  const custom = state.customExercises[category] || [];
+  const combined = [...base, ...custom];
+  if (currentExercise && !combined.some((x) => x.name === currentExercise)) {
+    combined.unshift({ name: currentExercise, video: "" });
+  }
+  return combined;
+}
+
+function findVideoForExercise(category, name) {
+  const options = getSlotOptions(category, name);
+  const match = options.find((x) => x.name === name);
+  if (match?.video) return match.video;
+  for (const list of Object.values(EXERCISE_CATALOG)) {
+    const found = list.find((x) => x.name === name && x.video);
+    if (found) return found.video;
+  }
+  return "";
+}
+
+function isHabitDone(dateKey, habitId) {
+  return Boolean(state.habits?.[dateKey]?.[habitId]?.done);
+}
+
+function setHabitDone(dateKey, habitId, done) {
+  state.habits[dateKey] = state.habits[dateKey] || {};
+  state.habits[dateKey][habitId] = { done: Boolean(done), updatedAt: Date.now() };
+  saveState(true);
+}
+
+function isOptionalVisible(dateKey, habitId) {
+  return Boolean(state.optionalVisible?.[dateKey]?.[habitId]?.show);
+}
+
+function toggleOptionalVisible(dateKey, habitId) {
+  state.optionalVisible[dateKey] = state.optionalVisible[dateKey] || {};
+  const next = !isOptionalVisible(dateKey, habitId);
+  state.optionalVisible[dateKey][habitId] = { show: next, updatedAt: Date.now() };
+  saveState(true);
+  renderToday();
+}
+
+function calcDayProgress(dateKey) {
+  const required = HABIT_TEMPLATE.filter((h) => !h.optional);
+  const optionalActive = HABIT_TEMPLATE.filter((h) => h.optional && isOptionalVisible(dateKey, h.id));
+  const items = [...required, ...optionalActive];
+  let doneCount = items.filter((h) => isHabitDone(dateKey, h.id)).length;
+  let totalCount = items.length;
+
+  const split = getSplitForDateKey(dateKey);
+  if (split) {
+    totalCount += 1;
+    if (state.gymDays?.[dateKey]?.completed) doneCount += 1;
+  }
+  return { doneCount, totalCount };
+}
+
+function calcStreak() {
+  const required = HABIT_TEMPLATE.filter((h) => !h.optional);
+  const isDayComplete = (dk) => required.every((h) => isHabitDone(dk, h.id));
+  let streak = 0;
+  let cursor = localDateKey();
+  if (!isDayComplete(cursor)) {
+    cursor = shiftDateKey(cursor, -1);
+  }
+  while (streak < 365 && isDayComplete(cursor)) {
+    streak += 1;
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
+}
+
+function renderStreak() {
+  streakBadge.textContent = `🔥 ${calcStreak()}d`;
+}
+
+function formatRest(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function startRestTimer(seconds) {
+  if (!seconds || seconds <= 0) return;
+  clearInterval(restInterval);
+  restRemaining = seconds;
+  restTimeText.textContent = formatRest(restRemaining);
+  restBar.classList.remove("hidden");
+  restInterval = setInterval(() => {
+    restRemaining -= 1;
+    if (restRemaining <= 0) {
+      clearInterval(restInterval);
+      restBar.classList.add("hidden");
+      showToast("Rest done — next set!");
+      return;
+    }
+    restTimeText.textContent = formatRest(restRemaining);
+  }, 1000);
+}
+
+function renderHabitRow(h, dateKey) {
+  const done = isHabitDone(dateKey, h.id);
+  const sub = h.kind === "pill" ? `${h.method} · ${h.purpose}` : h.subtitle;
+  const badge = h.dosage ? `<span class="habit-dose">${h.dosage}</span>` : "";
+  return `
+    <button class="habit-row ${done ? "done" : ""}" data-habit-id="${h.id}" type="button">
+      <div class="habit-left">
+        <span class="check-circle">${done ? "✓" : ""}</span>
+        <div>
+          <div class="habit-name">${h.name}</div>
+          <div class="habit-sub">${sub}</div>
+        </div>
+      </div>
+      ${badge}
+    </button>
+  `;
+}
+
+function getWeekWorkoutStats(dateKey, split) {
+  if (!split) return { doneSets: 0, totalSets: 0 };
+  const cNum = state.settings.activeCycle || 1;
+  const wNum = state.settings.activeWeek || 1;
+  const pInfo = PERIODIZATION_WEEKS[String(wNum)];
+  let doneSets = 0;
+  let totalSets = 0;
+  for (const slot of split.slots) {
+    const targetSets = slot.setsByMode[pInfo.setMode];
+    const rec = ensureSlotRecord(cNum, wNum, slot);
+    totalSets += targetSets;
+    for (let i = 0; i < targetSets; i++) {
+      if (rec.sets[i]?.done) doneSets += 1;
+    }
+  }
+  return { doneSets, totalSets };
+}
+
+function countWeeklyGymWorkouts(dateKey) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = dt.getDay();
+  const diffToMon = dow === 0 ? -6 : 1 - dow;
+  let count = 0;
+  for (let i = 0; i < 5; i++) {
+    const k = shiftDateKey(dateKey, diffToMon + i);
+    if (state.gymDays?.[k]?.completed) count += 1;
+  }
+  return count;
+}
+
+function renderToday() {
+  const { doneCount, totalCount } = calcDayProgress(selectedDateKey);
+  const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+  const amRequired = HABIT_TEMPLATE.filter((h) => h.group === "AM" && !h.optional);
+  const amOpt = HABIT_TEMPLATE.find((h) => h.id === "semax");
+  const amOptOpen = isOptionalVisible(selectedDateKey, "semax");
+
+  const pmRequired = HABIT_TEMPLATE.filter((h) => h.group === "PM" && !h.optional);
+  const pmOpt = HABIT_TEMPLATE.find((h) => h.id === "selank");
+  const pmOptOpen = isOptionalVisible(selectedDateKey, "selank");
+
+  const split = getSplitForDateKey(selectedDateKey);
+  const gymDone = Boolean(state.gymDays?.[selectedDateKey]?.completed);
+  const weekCount = countWeeklyGymWorkouts(selectedDateKey);
+
+  let gymCardHtml = "";
+  if (split) {
+    const stats = getWeekWorkoutStats(selectedDateKey, split);
+    gymCardHtml = `
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">🏋️ Today's Gym · ${split.title}</h2>
+          <a class="strava-link" href="https://www.strava.com/dashboard" target="_blank" rel="noopener">Strava ↗</a>
+        </div>
+        <div class="gym-summary-box">
+          <div>
+            <div style="font-weight:700;font-size:14.5px;">${split.shortName}: ${split.title} (${split.subtitle})</div>
+            <div class="habit-sub">Week ${state.settings.activeWeek} · ${stats.doneSets}/${stats.totalSets} sets logged · ${weekCount}/5 workouts this week</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="toggleGymDoneBtn" class="mini-btn ${gymDone ? "primary" : ""}" type="button">${gymDone ? "✓ Done" : "Mark Done"}</button>
+            <button id="goToWorkoutBtn" class="gym-cta" type="button">Open Workout →</button>
+          </div>
+        </div>
+      </section>
+    `;
+  } else {
+    gymCardHtml = `
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">🧘 Weekend Rest &amp; Recovery</h2>
+          <a class="strava-link" href="https://www.strava.com/dashboard" target="_blank" rel="noopener">Strava ↗</a>
+        </div>
+        <div class="habit-sub">Saturday &amp; Sunday are off days so muscles recover and grow. You hit <strong>${weekCount}/5</strong> gym days this week.</div>
+      </section>
+    `;
+  }
+
+  todayView.innerHTML = `
+    <section class="card">
+      <div class="date-bar">
+        <button id="prevDayBtn" class="date-nav-btn" type="button" aria-label="Previous day">‹</button>
+        <div class="date-label">${formatFriendlyDate(selectedDateKey)}</div>
+        <button id="nextDayBtn" class="date-nav-btn" type="button" aria-label="Next day">›</button>
+      </div>
+      <div class="progress-meta">
+        <span>Daily Focus Progress</span>
+        <strong>${doneCount} / ${totalCount} done (${pct}%)</strong>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">☀️ Morning (AM)</h2>
+        <button id="checkAllAmBtn" class="mini-btn primary" type="button">Check All AM</button>
+      </div>
+      <div class="habit-list">
+        ${amRequired.map((h) => renderHabitRow(h, selectedDateKey)).join("")}
+      </div>
+      <div class="optional-row-wrap">
+        <button id="toggleSemaxBtn" class="optional-chip ${amOptOpen ? "active" : ""}" type="button">
+          ${amOptOpen ? "− Hide Optional: Semax" : "+ Optional: Semax (Situational)"}
+        </button>
+        ${amOptOpen ? renderHabitRow(amOpt, selectedDateKey) : ""}
+      </div>
+    </section>
+
+    ${gymCardHtml}
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">🌙 Evening (PM)</h2>
+        <button id="checkAllPmBtn" class="mini-btn primary" type="button">Check All PM</button>
+      </div>
+      <div class="habit-list">
+        ${pmRequired.map((h) => renderHabitRow(h, selectedDateKey)).join("")}
+      </div>
+      <div class="optional-row-wrap">
+        <button id="toggleSelankBtn" class="optional-chip ${pmOptOpen ? "active" : ""}" type="button">
+          ${pmOptOpen ? "− Hide Optional: Selank" : "+ Optional: Selank (Situational)"}
+        </button>
+        ${pmOptOpen ? renderHabitRow(pmOpt, selectedDateKey) : ""}
+      </div>
+    </section>
+  `;
+
+  document.getElementById("prevDayBtn").onclick = () => {
+    selectedDateKey = shiftDateKey(selectedDateKey, -1);
+    renderToday();
+  };
+  document.getElementById("nextDayBtn").onclick = () => {
+    selectedDateKey = shiftDateKey(selectedDateKey, 1);
+    renderToday();
+  };
+
+  todayView.querySelectorAll(".habit-row").forEach((btn) => {
+    btn.onclick = () => {
+      const hid = btn.dataset.habitId;
+      setHabitDone(selectedDateKey, hid, !isHabitDone(selectedDateKey, hid));
+      renderStreak();
+      renderToday();
+    };
+  });
+
+  document.getElementById("checkAllAmBtn").onclick = () => {
+    const allDone = amRequired.every((h) => isHabitDone(selectedDateKey, h.id));
+    amRequired.forEach((h) => setHabitDone(selectedDateKey, h.id, !allDone));
+    renderStreak();
+    renderToday();
+  };
+
+  document.getElementById("checkAllPmBtn").onclick = () => {
+    const allDone = pmRequired.every((h) => isHabitDone(selectedDateKey, h.id));
+    pmRequired.forEach((h) => setHabitDone(selectedDateKey, h.id, !allDone));
+    renderStreak();
+    renderToday();
+  };
+
+  document.getElementById("toggleSemaxBtn").onclick = () => toggleOptionalVisible(selectedDateKey, "semax");
+  document.getElementById("toggleSelankBtn").onclick = () => toggleOptionalVisible(selectedDateKey, "selank");
+
+  const goBtn = document.getElementById("goToWorkoutBtn");
+  if (goBtn && split) {
+    goBtn.onclick = () => {
+      selectedGymDayKey = split.dayKey;
+      switchTab("gym");
+    };
+  }
+
+  const toggleGymBtn = document.getElementById("toggleGymDoneBtn");
+  if (toggleGymBtn && split) {
+    toggleGymBtn.onclick = () => {
+      state.gymDays[selectedDateKey] = {
+        completed: !gymDone,
+        dayKey: split.dayKey,
+        updatedAt: Date.now()
+      };
+      saveState(true);
+      renderToday();
+    };
+  }
+}
+
+function getPreviousWeekSummary(cycleNum, weekNum, slot) {
+  if (weekNum <= 1) return "";
+  const prevRec = state.cycles?.[String(cycleNum)]?.weeks?.[String(weekNum - 1)]?.slots?.[slot.slotId];
+  if (!prevRec?.sets?.length) return "";
+  const filled = prevRec.sets.filter((s) => s.weight || s.reps);
+  if (!filled.length) return "";
+  const w = filled[0].weight ? `${filled[0].weight} kg` : "BW";
+  const reps = filled.map((s) => s.reps || "–").join(", ");
+  return `Last week (${prevRec.exercise}): ${w} × ${reps}`;
+}
+
+function renderGym() {
+  const cNum = state.settings.activeCycle || 1;
+  const wNum = state.settings.activeWeek || 1;
+  const pInfo = PERIODIZATION_WEEKS[String(wNum)];
+  const daySplit = WORKOUT_SPLIT.find((d) => d.dayKey === selectedGymDayKey) || WORKOUT_SPLIT[0];
+  const isWeekendNow = !getSplitForDateKey(localDateKey());
+
+  const weekPillsHtml = [1, 2, 3, 4, 5, 6, 7].map((w) => {
+    const label = w === 7 ? "W7 Deload" : `W${w}`;
+    const cls = `week-pill ${w === 7 ? "deload" : ""} ${w === wNum ? "active" : ""}`;
+    return `<button class="${cls}" data-week="${w}" type="button">${label}</button>`;
+  }).join("");
+
+  const dayTabsHtml = WORKOUT_SPLIT.map((d) => `
+    <button class="day-tab ${d.dayKey === daySplit.dayKey ? "active" : ""}" data-day="${d.dayKey}" type="button">
+      <strong>${d.shortName}</strong>
+      <span>${d.title}</span>
+    </button>
+  `).join("");
+
+  const cardsHtml = daySplit.slots.map((slot) => {
+    const rec = ensureSlotRecord(cNum, wNum, slot);
+    const targetSets = slot.setsByMode[pInfo.setMode];
+    const options = getSlotOptions(slot.category, rec.exercise);
+    const videoUrl = findVideoForExercise(slot.category, rec.exercise);
+    const prevSummary = getPreviousWeekSummary(cNum, wNum, slot);
+
+    const optionsHtml = options.map((opt) =>
+      `<option value="${opt.name.replace(/"/g, "&quot;")}" ${opt.name === rec.exercise ? "selected" : ""}>${opt.name}</option>`
+    ).join("") + `<option value="__CUSTOM__">+ Add custom exercise...</option>`;
+
+    const setsHtml = Array.from({ length: targetSets }, (_, idx) => {
+      const s = rec.sets[idx] || { weight: "", reps: "", done: false };
+      return `
+        <div class="set-row" data-slot-id="${slot.slotId}" data-set-idx="${idx}">
+          <span class="set-label">Set ${idx + 1}</span>
+          <div class="num-input-wrap">
+            <input class="num-input weight-input" type="text" inputmode="decimal" placeholder="0" value="${s.weight ?? ""}" aria-label="Set ${idx + 1} weight">
+            <span class="num-unit">kg</span>
+          </div>
+          <div class="num-input-wrap">
+            <input class="num-input reps-input" type="text" inputmode="numeric" placeholder="${slot.repRange.split(" ")[0]}" value="${s.reps ?? ""}" aria-label="Set ${idx + 1} reps">
+            <span class="num-unit">reps</span>
+          </div>
+          <button class="set-check-btn ${s.done ? "done" : ""}" type="button" aria-label="Complete set ${idx + 1}">✓</button>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <section class="exercise-card" data-slot-id="${slot.slotId}">
+        <div class="ex-top">
+          <span class="slot-tag">${slot.label} · ${targetSets} × ${slot.repRange}</span>
+          <div class="ex-actions">
+            <button class="mini-btn start-rest-btn" data-rest="${slot.restSec}" type="button">⏱ ${formatRest(slot.restSec)}</button>
+            ${videoUrl ? `<a class="video-link" href="${videoUrl}" target="_blank" rel="noopener">▶ Video</a>` : ""}
+          </div>
+        </div>
+        <select class="exercise-select" data-slot-id="${slot.slotId}" data-category="${slot.category}">
+          ${optionsHtml}
+        </select>
+        ${prevSummary ? `<div class="prev-ref">${prevSummary}</div>` : ""}
+        <div class="sets-grid">${setsHtml}</div>
+      </section>
+    `;
+  }).join("");
+
+  gymView.innerHTML = `
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">📈 Cycle ${cNum} · Lyle McDonald Split</h2>
+        <button id="newCycleBtn" class="mini-btn" type="button">Start Cycle ${cNum + 1}</button>
+      </div>
+      <div class="week-strip">${weekPillsHtml}</div>
+      <div class="phase-banner ${wNum === 7 ? "deload" : ""}">
+        <div class="phase-title">Week ${wNum}: ${pInfo.phase} · ${pInfo.effort}</div>
+        <div class="phase-tip">${pInfo.tip}</div>
+      </div>
+    </section>
+
+    <div class="day-tabs">${dayTabsHtml}</div>
+    ${isWeekendNow ? `<div class="habit-sub" style="margin:-4px 0 10px 4px;">Weekend rest today — previewing ${daySplit.shortName} (${daySplit.title}).</div>` : ""}
+
+    ${cardsHtml}
+  `;
+
+  gymView.querySelectorAll(".week-pill").forEach((btn) => {
+    btn.onclick = () => {
+      state.settings.activeWeek = Number(btn.dataset.week);
+      state.settings.updatedAt = Date.now();
+      saveState(true);
+      renderGym();
+    };
+  });
+
+  gymView.querySelectorAll(".day-tab").forEach((btn) => {
+    btn.onclick = () => {
+      selectedGymDayKey = btn.dataset.day;
+      renderGym();
+    };
+  });
+
+  document.getElementById("newCycleBtn").onclick = () => {
+    state.settings.activeCycle = cNum + 1;
+    state.settings.activeWeek = 1;
+    state.settings.updatedAt = Date.now();
+    saveState(true);
+    showToast(`Started Cycle ${cNum + 1} (Week 1)`);
+    renderGym();
+  };
+
+  gymView.querySelectorAll(".start-rest-btn").forEach((btn) => {
+    btn.onclick = () => startRestTimer(Number(btn.dataset.rest));
+  });
+
+  gymView.querySelectorAll(".exercise-select").forEach((sel) => {
+    sel.onchange = () => {
+      const slotId = sel.dataset.slotId;
+      const category = sel.dataset.category;
+      const slot = daySplit.slots.find((s) => s.slotId === slotId);
+      let chosen = sel.value;
+
+      if (chosen === "__CUSTOM__") {
+        const customName = prompt(`Enter custom exercise for ${slot.label}:`);
+        if (!customName || !customName.trim()) {
+          renderGym();
+          return;
+        }
+        chosen = customName.trim();
+        state.customExercises[category] = state.customExercises[category] || [];
+        if (!state.customExercises[category].some((x) => x.name === chosen)) {
+          state.customExercises[category].push({ name: chosen, video: "" });
+        }
+      }
+
+      const now = Date.now();
+      for (let w = wNum; w <= 7; w++) {
+        const futureRec = ensureSlotRecord(cNum, w, slot);
+        futureRec.exercise = chosen;
+        futureRec.exerciseUpdatedAt = now;
+      }
+      state.defaultExercises[slotId] = chosen;
+      state.defaultExercisesUpdatedAt[slotId] = now;
+      saveState(true);
+      showToast(`Switched to ${chosen} for Week ${wNum}–7`);
+      renderGym();
+    };
+  });
+
+  gymView.querySelectorAll(".set-row").forEach((row) => {
+    const slotId = row.dataset.slotId;
+    const setIdx = Number(row.dataset.setIdx);
+    const slot = daySplit.slots.find((s) => s.slotId === slotId);
+    const rec = ensureSlotRecord(cNum, wNum, slot);
+    const targetSets = slot.setsByMode[pInfo.setMode];
+
+    const ensureSetObj = (i) => {
+      while (rec.sets.length <= i) rec.sets.push({ weight: "", reps: "", done: false });
+      return rec.sets[i];
+    };
+
+    const weightInput = row.querySelector(".weight-input");
+    const repsInput = row.querySelector(".reps-input");
+    const checkBtn = row.querySelector(".set-check-btn");
+
+    weightInput.oninput = () => {
+      const sObj = ensureSetObj(setIdx);
+      sObj.weight = weightInput.value;
+      rec.logsUpdatedAt = Date.now();
+      if (setIdx === 0 && weightInput.value) {
+        const card = row.closest(".exercise-card");
+        card.querySelectorAll(".set-row").forEach((r2, i2) => {
+          if (i2 > 0) {
+            const inp2 = r2.querySelector(".weight-input");
+            if (!inp2.value) {
+              inp2.value = weightInput.value;
+              ensureSetObj(i2).weight = weightInput.value;
+            }
+          }
+        });
+      }
+      saveState(true);
+    };
+
+    repsInput.oninput = () => {
+      const sObj = ensureSetObj(setIdx);
+      sObj.reps = repsInput.value;
+      rec.logsUpdatedAt = Date.now();
+      saveState(true);
+    };
+
+    checkBtn.onclick = () => {
+      const sObj = ensureSetObj(setIdx);
+      sObj.done = !sObj.done;
+      rec.logsUpdatedAt = Date.now();
+      checkBtn.classList.toggle("done", sObj.done);
+      if (sObj.done) {
+        startRestTimer(slot.restSec);
+      }
+
+      // Auto-mark today's gym day done if all sets in today's workout are checked
+      const todayKey = localDateKey();
+      const todayWorkout = getSplitForDateKey(todayKey);
+      if (todayWorkout && todayWorkout.dayKey === daySplit.dayKey) {
+        const stats = getWeekWorkoutStats(todayKey, todayWorkout);
+        if (stats.totalSets > 0 && stats.doneSets === stats.totalSets) {
+          state.gymDays[todayKey] = { completed: true, dayKey: todayWorkout.dayKey, updatedAt: Date.now() };
+          showToast("Workout complete! 💪");
+        }
+      }
+      saveState(true);
+    };
+  });
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  const isToday = tab === "today";
+  todayView.classList.toggle("hidden", !isToday);
+  gymView.classList.toggle("hidden", isToday);
+  navToday.classList.toggle("active", isToday);
+  navGym.classList.toggle("active", !isToday);
+  if (isToday) renderToday();
+  else renderGym();
+}
+
+function renderAll() {
+  renderStreak();
+  updateSyncBadge();
+  if (activeTab === "today") renderToday();
+  else renderGym();
+}
+
+// Nav & Rest Timer events
+navToday.onclick = () => switchTab("today");
+navGym.onclick = () => switchTab("gym");
+
+document.getElementById("restMinusBtn").onclick = () => {
+  restRemaining = Math.max(5, restRemaining - 15);
+  restTimeText.textContent = formatRest(restRemaining);
+};
+document.getElementById("restPlusBtn").onclick = () => {
+  restRemaining += 15;
+  restTimeText.textContent = formatRest(restRemaining);
+};
+document.getElementById("restSkipBtn").onclick = () => {
+  clearInterval(restInterval);
+  restBar.classList.add("hidden");
+};
+
+// Sync Modal events
+syncBtn.onclick = () => {
+  syncUrlInput.value = syncConfig.url || "";
+  syncPinInput.value = syncConfig.pin || "";
+  syncModalBackdrop.classList.remove("hidden");
+};
+document.getElementById("closeModalBtn").onclick = () => syncModalBackdrop.classList.add("hidden");
+syncModalBackdrop.onclick = (e) => {
+  if (e.target === syncModalBackdrop) syncModalBackdrop.classList.add("hidden");
+};
+
+tabIphoneBtn.onclick = () => {
+  tabIphoneBtn.classList.add("active");
+  tabCloudBtn.classList.remove("active");
+  tabIphonePanel.classList.remove("hidden");
+  tabCloudPanel.classList.add("hidden");
+};
+tabCloudBtn.onclick = () => {
+  tabCloudBtn.classList.add("active");
+  tabIphoneBtn.classList.remove("active");
+  tabCloudPanel.classList.remove("hidden");
+  tabIphonePanel.classList.add("hidden");
+};
+
+document.getElementById("copyGasBtn").onclick = async () => {
+  try {
+    const res = await fetch("./cloud-sync/google-apps-script.gs");
+    const text = await res.text();
+    await navigator.clipboard.writeText(text);
+    showToast("Google Sheet script copied ✓");
+  } catch {
+    showToast("Could not copy automatically — open cloud-sync/google-apps-script.gs");
+  }
+};
+
+document.getElementById("saveSyncBtn").onclick = async () => {
+  const url = syncUrlInput.value.trim();
+  const pin = syncPinInput.value.trim();
+  if (!url.startsWith("http")) {
+    showToast("Paste your Google Web App link first");
+    return;
+  }
+  syncConfig = saveSyncConfig({ url, pin });
+  await pullNow(false);
+  await pushNow(false);
+};
+
+document.getElementById("copyPairCodeBtn").onclick = async () => {
+  if (!syncConfig.url) {
+    showToast("Save your Google Web App link first");
+    return;
+  }
+  const code = encodePairingCode(syncConfig);
+  await navigator.clipboard.writeText(code);
+  showToast("Sync Code copied! Paste it on your iPhone.");
+};
+
+document.getElementById("clearSyncBtn").onclick = () => {
+  clearSyncConfig();
+  syncConfig = { url: "", pin: "" };
+  syncUrlInput.value = "";
+  syncPinInput.value = "";
+  syncStatus = "local";
+  updateSyncBadge();
+  showToast("Disconnected from cloud");
+};
+
+document.getElementById("applyPairBtn").onclick = async () => {
+  try {
+    const decoded = decodePairingCode(pastePairInput.value);
+    if (!decoded) throw new Error("Invalid code");
+    syncConfig = saveSyncConfig(decoded);
+    syncUrlInput.value = decoded.url;
+    syncPinInput.value = decoded.pin;
+    pastePairInput.value = "";
+    await pullNow(false);
+  } catch {
+    showToast("That Sync Code looks invalid");
+  }
+};
+
+document.getElementById("exportBackupBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `daily-focus-backup-${localDateKey()}.json`;
+  a.click();
+};
+
+document.getElementById("importBackupInput").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const imported = JSON.parse(await file.text());
+    state = mergeStates(state, imported);
+    saveState(true);
+    renderAll();
+    showToast("Backup restored ✓");
+  } catch {
+    showToast("Invalid backup file");
+  }
+};
+
+// Check #pair= hash on load
+if (window.location.hash.includes("#pair=")) {
+  try {
+    const decoded = decodePairingCode(window.location.hash);
+    if (decoded) {
+      syncConfig = saveSyncConfig(decoded);
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      showToast("Connected to cloud sync ✓");
+    }
+  } catch {
+    // ignore invalid hash
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && syncConfig.url) {
+    pullNow(true);
+  }
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+renderAll();
+if (syncConfig.url) {
+  pullNow(true);
+}

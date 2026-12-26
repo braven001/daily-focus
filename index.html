@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Daily Focus">
+  <title>Daily Focus</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot">✓</div>
+        <h1>Daily Focus</h1>
+      </div>
+      <div class="topbar-actions">
+        <span id="streakBadge" class="pill-badge streak" title="Daily habit streak">🔥 0d</span>
+        <button id="syncBtn" class="pill-badge" type="button">☁️ Local</button>
+      </div>
+    </header>
+
+    <main id="todayView"></main>
+    <main id="gymView" class="hidden"></main>
+  </div>
+
+  <div id="restBar" class="rest-bar hidden" role="status" aria-live="polite">
+    <div>
+      <div style="font-size:11.5px;opacity:0.85;font-weight:600;">REST TIMER</div>
+      <div id="restTimeText" class="rest-time">02:00</div>
+    </div>
+    <div class="rest-controls">
+      <button id="restMinusBtn" class="rest-btn" type="button">-15s</button>
+      <button id="restPlusBtn" class="rest-btn" type="button">+15s</button>
+      <button id="restSkipBtn" class="rest-btn" type="button">Skip</button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Main sections">
+    <div class="bottom-nav-inner">
+      <button id="navToday" class="nav-btn active" type="button">Today</button>
+      <button id="navGym" class="nav-btn" type="button">Gym</button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <div id="syncModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal">
+      <div class="card-head">
+        <h2 id="syncModalTitle" class="card-title">iPhone &amp; Cloud Sync ($0)</h2>
+        <button id="closeModalBtn" class="mini-btn" type="button">Close</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="tabIphoneBtn" class="modal-tab active" type="button">1. Put on iPhone</button>
+        <button id="tabCloudBtn" class="modal-tab" type="button">2. Sync Mac ↔ iPhone</button>
+      </div>
+
+      <div id="tabIphonePanel">
+        <div class="step-box">
+          <strong>Step 1: Open your live app link on iPhone</strong><br>
+          Open <a href="https://braven001.github.io/daily-focus/" target="_blank" rel="noopener" style="color:#7dd3fc;">https://braven001.github.io/daily-focus/</a> in <strong>Safari</strong> on your iPhone (or Mac).
+        </div>
+        <div class="step-box">
+          <strong>Step 2: Add to iPhone Home Screen</strong><br>
+          In iPhone Safari, tap the <strong>Share</strong> icon (square with arrow), then tap <strong>Add to Home Screen</strong>. It now opens full-screen like a normal app!
+        </div>
+        <div class="step-box">
+          <strong>Step 3: Backup anytime</strong><br>
+          Your checkmarks &amp; gym weights are always saved on your device even with zero internet. You can also save/load a backup file below:
+          <div class="btn-row">
+            <button id="exportBackupBtn" class="action-btn" type="button">Download Backup</button>
+            <label class="action-btn" style="cursor:pointer;">
+              Restore Backup
+              <input id="importBackupInput" type="file" accept="application/json" class="hidden">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="tabCloudPanel" class="hidden">
+        <div class="step-box">
+          <strong>One-time Google Sheet setup (free forever):</strong><br>
+          1. Open a blank Google Sheet (e.g. <em>"Daily Focus Sync"</em>) → click <strong>Extensions → Apps Script</strong>.<br>
+          2. Delete anything there, click <strong>Copy Script</strong> below, and paste it in.<br>
+          3. Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>), then copy the Web App link.
+          <div class="btn-row">
+            <button id="copyGasBtn" class="action-btn primary" type="button">Copy Google Sheet Script</button>
+          </div>
+        </div>
+
+        <label class="field-label" for="syncUrlInput">Google Sheet Web App Link</label>
+        <input id="syncUrlInput" class="text-input" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+
+        <label class="field-label" for="syncPinInput">4-Digit PIN (optional, keeps it private)</label>
+        <input id="syncPinInput" class="text-input" type="password" inputmode="numeric" placeholder="e.g. 1234">
+
+        <div class="btn-row">
+          <button id="saveSyncBtn" class="action-btn primary" type="button">Save &amp; Sync Now</button>
+          <button id="copyPairCodeBtn" class="action-btn" type="button">Copy Sync Code for iPhone</button>
+          <button id="clearSyncBtn" class="action-btn" type="button">Disconnect</button>
+        </div>
+
+        <label class="field-label" for="pastePairInput">Already set up on Mac? Paste Sync Code here on iPhone:</label>
+        <div style="display:flex;gap:8px;">
+          <input id="pastePairInput" class="text-input" type="text" placeholder="Paste Sync Code or #pair link">
+          <button id="applyPairBtn" class="action-btn primary" type="button">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
