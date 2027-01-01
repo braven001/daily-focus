@@ -669,7 +669,7 @@ function renderGym() {
     return `
       <section class="exercise-card" data-slot-id="${slot.slotId}">
         <div class="ex-top">
-          <span class="slot-tag">${slot.label} · ${targetSets} × ${slot.repRange}</span>
+          <span class="slot-tag">${slot.label}</span>
           <div class="ex-actions">
             <div class="rest-pill-group">
               <button class="mini-btn start-rest-btn" data-rest="${restSec}" type="button">⏱ ${formatRest(restSec)}</button>
