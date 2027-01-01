@@ -9,43 +9,11 @@ export const HABIT_TEMPLATE = [
     "optional": false
   },
   {
-    "id": "vit_d3",
+    "id": "vitamins_am",
     "group": "AM",
-    "kind": "pill",
-    "name": "Vitamin D3",
-    "dosage": "4000 IU",
-    "method": "Oral (with fats)",
-    "purpose": "Hormonal Foundation",
-    "optional": false
-  },
-  {
-    "id": "omega_3",
-    "group": "AM",
-    "kind": "pill",
-    "name": "Omega 3",
-    "dosage": "2g \u2013 3g",
-    "method": "Oral",
-    "purpose": "Heart Health / Lipid Repair",
-    "optional": false
-  },
-  {
-    "id": "b9_am",
-    "group": "AM",
-    "kind": "pill",
-    "name": "Vitamin B9",
-    "dosage": "400mg",
-    "method": "Oral",
-    "purpose": "Heart Health / Lipid Repair",
-    "optional": false
-  },
-  {
-    "id": "boron",
-    "group": "AM",
-    "kind": "pill",
-    "name": "Boron",
-    "dosage": "6mg \u2013 10mg",
-    "method": "Oral",
-    "purpose": "Free Testosterone Boost",
+    "kind": "habit",
+    "name": "AM Vitamins",
+    "subtitle": "Vitamin D3 4000 IU (with fats) · Omega 3 2g–3g · Vitamin B9 400mg · Boron 6mg–10mg",
     "optional": false
   },
   {
@@ -59,53 +27,11 @@ export const HABIT_TEMPLATE = [
     "optional": true
   },
   {
-    "id": "vidalista",
+    "id": "vitamins_pm",
     "group": "PM",
-    "kind": "pill",
-    "name": "Vidalista (Tadalafil)",
-    "dosage": "5mg",
-    "method": "Oral",
-    "purpose": "Blood Flow / HPTA Support",
-    "optional": false
-  },
-  {
-    "id": "ashwagandha",
-    "group": "PM",
-    "kind": "pill",
-    "name": "Ashwagandha KSM-66",
-    "dosage": "600mg",
-    "method": "Oral",
-    "purpose": "Cortisol Reduction",
-    "optional": false
-  },
-  {
-    "id": "zinc",
-    "group": "PM",
-    "kind": "pill",
-    "name": "Zinc Picolinate",
-    "dosage": "30mg",
-    "method": "Oral",
-    "purpose": "Sperm & Test Production",
-    "optional": false
-  },
-  {
-    "id": "magnesium",
-    "group": "PM",
-    "kind": "pill",
-    "name": "Magnesium Bisglycinate",
-    "dosage": "300mg",
-    "method": "Oral",
-    "purpose": "Sleep Quality / Recovery",
-    "optional": false
-  },
-  {
-    "id": "b9_pm",
-    "group": "PM",
-    "kind": "pill",
-    "name": "Vitamin B9",
-    "dosage": "400mg",
-    "method": "Oral",
-    "purpose": "Heart Health / Lipid Repair",
+    "kind": "habit",
+    "name": "PM Vitamins",
+    "subtitle": "Vidalista 5mg · Ashwagandha KSM-66 600mg · Zinc Picolinate 30mg · Magnesium Bisglycinate 300mg · Vitamin B9 400mg",
     "optional": false
   },
   {
