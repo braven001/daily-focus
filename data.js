@@ -927,12 +927,12 @@ export const WORKOUT_SPLIT = [
   {
     "dayKey": "mon",
     "shortName": "Mon",
-    "title": "Push 1",
-    "subtitle": "Chest & Shoulders",
+    "title": "Upper 1",
+    "subtitle": "Chest, Back & Arms",
     "weekdayIndex": 1,
     "slots": [
       {
-        "slotId": "p1_1",
+        "slotId": "u1_1",
         "label": "Horizontal Chest",
         "category": "Horizontal Push",
         "defaultExercise": "Medium Grip Bench Press",
@@ -947,79 +947,10 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "p1_2",
-        "label": "Incline Chest",
-        "category": "Incline Push",
-        "defaultExercise": "Incline Machine Bench Press",
-        "setsByMode": {
-          "ramp1": 2,
-          "ramp2": 3,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
-        },
-        "repRange": "10\u201312 reps",
-        "restSec": 120
-      },
-      {
-        "slotId": "p1_3",
-        "label": "Front Delts",
-        "category": "Front Delts",
-        "defaultExercise": "Shoulder Press Machine",
-        "setsByMode": {
-          "ramp1": 2,
-          "ramp2": 2,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
-        },
-        "repRange": "10\u201312 reps",
-        "restSec": 120
-      },
-      {
-        "slotId": "p1_4",
-        "label": "Side / Rear Delts",
-        "category": "Rear Delts or Side Delts",
-        "defaultExercise": "Dumbbell Side Lateral Raise",
-        "setsByMode": {
-          "ramp1": 2,
-          "ramp2": 3,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
-        },
-        "repRange": "12\u201315 reps",
-        "restSec": 90
-      },
-      {
-        "slotId": "p1_5",
-        "label": "Triceps",
-        "category": "Triceps",
-        "defaultExercise": "Cable Rope Pushdown",
-        "setsByMode": {
-          "ramp1": 2,
-          "ramp2": 2,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
-        },
-        "repRange": "12\u201315 reps",
-        "restSec": 90
-      }
-    ]
-  },
-  {
-    "dayKey": "tue",
-    "shortName": "Tue",
-    "title": "Pull 1",
-    "subtitle": "Width & Back",
-    "weekdayIndex": 2,
-    "slots": [
-      {
-        "slotId": "pl1_1",
-        "label": "Vertical Pull",
-        "category": "Vertical Back",
-        "defaultExercise": "Overhand Pullup",
+        "slotId": "u1_2",
+        "label": "Horizontal Row",
+        "category": "Horizontal Back",
+        "defaultExercise": "Row Machine",
         "setsByMode": {
           "ramp1": 3,
           "ramp2": 3,
@@ -1031,25 +962,10 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "pl1_2",
-        "label": "Horizontal Row",
-        "category": "Horizontal Back",
-        "defaultExercise": "Row Machine",
-        "setsByMode": {
-          "ramp1": 2,
-          "ramp2": 3,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
-        },
-        "repRange": "10\u201312 reps",
-        "restSec": 120
-      },
-      {
-        "slotId": "pl1_3",
-        "label": "Secondary Pull",
-        "category": "Vertical Back",
-        "defaultExercise": "Parallel Pulldown",
+        "slotId": "u1_3",
+        "label": "Incline / Shoulders",
+        "category": "Incline Push or Front Delts",
+        "defaultExercise": "Incline Medium Grip Bench Press",
         "setsByMode": {
           "ramp1": 2,
           "ramp2": 2,
@@ -1061,31 +977,46 @@ export const WORKOUT_SPLIT = [
         "restSec": 120
       },
       {
-        "slotId": "pl1_4",
-        "label": "Rear / Side Delts",
-        "category": "Rear Delts or Side Delts",
-        "defaultExercise": "Cable Facepull",
+        "slotId": "u1_4",
+        "label": "Vertical Pull",
+        "category": "Vertical Back",
+        "defaultExercise": "Overhand Pullup",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
         },
-        "repRange": "12\u201315 reps",
-        "restSec": 60
+        "repRange": "10\u201312 reps",
+        "restSec": 120
       },
       {
-        "slotId": "pl1_5",
+        "slotId": "u1_5",
+        "label": "Triceps",
+        "category": "Triceps",
+        "defaultExercise": "Cable Rope Pushdown",
+        "setsByMode": {
+          "ramp1": 1,
+          "ramp2": 2,
+          "work": 2,
+          "peak": 2,
+          "deload": 1
+        },
+        "repRange": "12\u201315 reps",
+        "restSec": 90
+      },
+      {
+        "slotId": "u1_6",
         "label": "Biceps",
         "category": "Biceps",
         "defaultExercise": "EZ Curl",
         "setsByMode": {
-          "ramp1": 2,
+          "ramp1": 1,
           "ramp2": 2,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
+          "work": 2,
+          "peak": 2,
+          "deload": 1
         },
         "repRange": "12\u201315 reps",
         "restSec": 90
@@ -1093,14 +1024,14 @@ export const WORKOUT_SPLIT = [
     ]
   },
   {
-    "dayKey": "wed",
-    "shortName": "Wed",
-    "title": "Legs",
-    "subtitle": "Full Lower & Core",
-    "weekdayIndex": 3,
+    "dayKey": "tue",
+    "shortName": "Tue",
+    "title": "Lower 1",
+    "subtitle": "Quads, Hams & Core",
+    "weekdayIndex": 2,
     "slots": [
       {
-        "slotId": "lg_1",
+        "slotId": "l1_1",
         "label": "Primary Quads",
         "category": "Quads",
         "defaultExercise": "Hack Squat",
@@ -1115,7 +1046,7 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "lg_2",
+        "slotId": "l1_2",
         "label": "Hamstring Hinge",
         "category": "Hamstrings Hip Hinge",
         "defaultExercise": "Stiff-Legged Deadlift",
@@ -1130,13 +1061,13 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "lg_3",
+        "slotId": "l1_3",
         "label": "Secondary Quads / Glutes",
         "category": "Quads or Glutes",
-        "defaultExercise": "Barbell Walking Lunge",
+        "defaultExercise": "Leg Press",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1145,13 +1076,13 @@ export const WORKOUT_SPLIT = [
         "restSec": 120
       },
       {
-        "slotId": "lg_4",
+        "slotId": "l1_4",
         "label": "Hamstring Curl",
         "category": "Hamstrings Isolation",
         "defaultExercise": "Seated Leg Curl",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1160,12 +1091,12 @@ export const WORKOUT_SPLIT = [
         "restSec": 120
       },
       {
-        "slotId": "lg_5",
+        "slotId": "l1_5",
         "label": "Calves",
         "category": "Calves",
         "defaultExercise": "Calves on Calf Machine",
         "setsByMode": {
-          "ramp1": 3,
+          "ramp1": 2,
           "ramp2": 3,
           "work": 4,
           "peak": 4,
@@ -1175,13 +1106,13 @@ export const WORKOUT_SPLIT = [
         "restSec": 90
       },
       {
-        "slotId": "lg_6",
+        "slotId": "l1_6",
         "label": "Abs",
         "category": "Abs",
         "defaultExercise": "Slant Board Sit-Up",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1194,15 +1125,15 @@ export const WORKOUT_SPLIT = [
   {
     "dayKey": "thu",
     "shortName": "Thu",
-    "title": "Push 2",
-    "subtitle": "Incline & Overhead",
+    "title": "Upper 2",
+    "subtitle": "Incline, Shoulders & Back",
     "weekdayIndex": 4,
     "slots": [
       {
-        "slotId": "p2_1",
+        "slotId": "u2_1",
         "label": "Incline Chest",
         "category": "Incline Push",
-        "defaultExercise": "Incline Medium Grip Bench Press",
+        "defaultExercise": "Incline Dumbbell Press",
         "setsByMode": {
           "ramp1": 3,
           "ramp2": 3,
@@ -1214,28 +1145,28 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "p2_2",
-        "label": "Chest / Dip",
-        "category": "Chest Isolation or Triceps",
-        "defaultExercise": "Dips",
+        "slotId": "u2_2",
+        "label": "Vertical Pull",
+        "category": "Vertical Back",
+        "defaultExercise": "Parallel Pulldown",
         "setsByMode": {
-          "ramp1": 2,
+          "ramp1": 3,
           "ramp2": 3,
-          "work": 3,
-          "peak": 3,
+          "work": 4,
+          "peak": 4,
           "deload": 2
         },
-        "repRange": "8\u201310 reps",
-        "restSec": 120
+        "repRange": "6\u20138 reps",
+        "restSec": 180
       },
       {
-        "slotId": "p2_3",
+        "slotId": "u2_3",
         "label": "Front Delts",
         "category": "Front Delts",
         "defaultExercise": "Seated Dumbbell Shoulder Press",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1244,13 +1175,28 @@ export const WORKOUT_SPLIT = [
         "restSec": 120
       },
       {
-        "slotId": "p2_4",
+        "slotId": "u2_4",
+        "label": "Horizontal Row",
+        "category": "Horizontal Back",
+        "defaultExercise": "Cable Row",
+        "setsByMode": {
+          "ramp1": 2,
+          "ramp2": 2,
+          "work": 3,
+          "peak": 3,
+          "deload": 2
+        },
+        "repRange": "10\u201312 reps",
+        "restSec": 120
+      },
+      {
+        "slotId": "u2_5",
         "label": "Side / Rear Delts",
         "category": "Rear Delts or Side Delts",
         "defaultExercise": "Dumbbell Side Lateral Raise",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1259,16 +1205,31 @@ export const WORKOUT_SPLIT = [
         "restSec": 90
       },
       {
-        "slotId": "p2_5",
+        "slotId": "u2_6",
         "label": "Triceps",
         "category": "Triceps",
         "defaultExercise": "EZ Bar Overhead Tricep Extension",
         "setsByMode": {
-          "ramp1": 2,
+          "ramp1": 1,
           "ramp2": 2,
-          "work": 3,
-          "peak": 3,
-          "deload": 2
+          "work": 2,
+          "peak": 2,
+          "deload": 1
+        },
+        "repRange": "12\u201315 reps",
+        "restSec": 90
+      },
+      {
+        "slotId": "u2_7",
+        "label": "Biceps",
+        "category": "Biceps",
+        "defaultExercise": "Incline Dumbbell Curl",
+        "setsByMode": {
+          "ramp1": 1,
+          "ramp2": 2,
+          "work": 2,
+          "peak": 2,
+          "deload": 1
         },
         "repRange": "12\u201315 reps",
         "restSec": 90
@@ -1278,15 +1239,15 @@ export const WORKOUT_SPLIT = [
   {
     "dayKey": "fri",
     "shortName": "Fri",
-    "title": "Pull 2",
-    "subtitle": "Row & Thickness",
+    "title": "Lower 2",
+    "subtitle": "Squat, Hinge & Calves",
     "weekdayIndex": 5,
     "slots": [
       {
-        "slotId": "pl2_1",
-        "label": "Horizontal Row",
-        "category": "Horizontal Back",
-        "defaultExercise": "Cable Row",
+        "slotId": "l2_1",
+        "label": "Hamstring Hinge",
+        "category": "Hamstrings Hip Hinge",
+        "defaultExercise": "Stiff-Legged Deadlift",
         "setsByMode": {
           "ramp1": 3,
           "ramp2": 3,
@@ -1298,13 +1259,28 @@ export const WORKOUT_SPLIT = [
         "restSec": 180
       },
       {
-        "slotId": "pl2_2",
-        "label": "Vertical Pull",
-        "category": "Vertical Back",
-        "defaultExercise": "Underhand Pulldown",
+        "slotId": "l2_2",
+        "label": "Primary Quads",
+        "category": "Quads",
+        "defaultExercise": "High Bar Squat",
+        "setsByMode": {
+          "ramp1": 3,
+          "ramp2": 3,
+          "work": 4,
+          "peak": 4,
+          "deload": 2
+        },
+        "repRange": "6\u20138 reps",
+        "restSec": 180
+      },
+      {
+        "slotId": "l2_3",
+        "label": "Secondary Quads / Glutes",
+        "category": "Quads or Glutes",
+        "defaultExercise": "Barbell Walking Lunge",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
@@ -1313,40 +1289,40 @@ export const WORKOUT_SPLIT = [
         "restSec": 120
       },
       {
-        "slotId": "pl2_3",
-        "label": "Traps / Upper Back",
-        "category": "Traps",
-        "defaultExercise": "Dumbbell Bent Over Shrug",
+        "slotId": "l2_4",
+        "label": "Hamstring Curl",
+        "category": "Hamstrings Isolation",
+        "defaultExercise": "Lying Leg Curl",
         "setsByMode": {
           "ramp1": 2,
-          "ramp2": 3,
+          "ramp2": 2,
           "work": 3,
           "peak": 3,
           "deload": 2
         },
         "repRange": "10\u201312 reps",
-        "restSec": 90
+        "restSec": 120
       },
       {
-        "slotId": "pl2_4",
-        "label": "Rear / Side Delts",
-        "category": "Rear Delts or Side Delts",
-        "defaultExercise": "Cable Facepull",
+        "slotId": "l2_5",
+        "label": "Calves",
+        "category": "Calves",
+        "defaultExercise": "Calves on Leg Press",
         "setsByMode": {
           "ramp1": 2,
           "ramp2": 3,
-          "work": 3,
-          "peak": 3,
+          "work": 4,
+          "peak": 4,
           "deload": 2
         },
-        "repRange": "12\u201315 reps",
-        "restSec": 60
+        "repRange": "10\u201315 reps",
+        "restSec": 90
       },
       {
-        "slotId": "pl2_5",
-        "label": "Biceps",
-        "category": "Biceps",
-        "defaultExercise": "Incline Dumbbell Curl",
+        "slotId": "l2_6",
+        "label": "Abs",
+        "category": "Abs",
+        "defaultExercise": "Hanging Knee Raise",
         "setsByMode": {
           "ramp1": 2,
           "ramp2": 2,
@@ -1355,7 +1331,7 @@ export const WORKOUT_SPLIT = [
           "deload": 2
         },
         "repRange": "12\u201315 reps",
-        "restSec": 90
+        "restSec": 60
       }
     ]
   }

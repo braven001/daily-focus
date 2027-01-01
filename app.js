@@ -396,7 +396,7 @@ function renderToday() {
         <div class="gym-summary-box">
           <div>
             <div style="font-weight:700;font-size:14.5px;">${split.shortName}: ${split.title} (${split.subtitle})</div>
-            <div class="habit-sub">Week ${state.settings.activeWeek} · ${stats.doneSets}/${stats.totalSets} sets logged · ${weekCount}/5 workouts this week</div>
+            <div class="habit-sub">Week ${state.settings.activeWeek} · ${stats.doneSets}/${stats.totalSets} sets logged · ${weekCount}/4 workouts this week</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <button id="toggleGymDoneBtn" class="mini-btn ${gymDone ? "primary" : ""}" type="button">${gymDone ? "✓ Done" : "Mark Done"}</button>
@@ -409,10 +409,10 @@ function renderToday() {
     gymCardHtml = `
       <section class="card">
         <div class="card-head">
-          <h2 class="card-title">🧘 Weekend Rest &amp; Recovery</h2>
+          <h2 class="card-title">🧘 Rest &amp; Recovery Day</h2>
           <a class="strava-link" href="https://www.strava.com/dashboard" target="_blank" rel="noopener">Strava ↗</a>
         </div>
-        <div class="habit-sub">Saturday &amp; Sunday are off days so muscles recover and grow. You hit <strong>${weekCount}/5</strong> gym days this week.</div>
+        <div class="habit-sub">Wed, Sat &amp; Sun are rest days so muscles recover and grow (4-day Upper/Lower). You hit <strong>${weekCount}/4</strong> gym days this week.</div>
       </section>
     `;
   }
@@ -707,7 +707,7 @@ function renderGym() {
     </section>
 
     <div class="day-tabs">${dayTabsHtml}</div>
-    ${isWeekendNow ? `<div class="habit-sub" style="margin:-4px 0 10px 4px;">Weekend rest today — previewing ${daySplit.shortName} (${daySplit.title}).</div>` : ""}
+    ${isWeekendNow ? `<div class="habit-sub" style="margin:-4px 0 10px 4px;">Rest day today — previewing ${daySplit.shortName} (${daySplit.title}).</div>` : ""}
 
     ${cardsHtml}
   `;
