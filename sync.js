@@ -176,6 +176,11 @@ export function mergeStates(local, remote) {
           }
           if ((rSlot.logsUpdatedAt || 0) > (lSlot.logsUpdatedAt || 0)) {
             lSlot.sets = structuredClone(rSlot.sets || []);
+            if (typeof rSlot.setCount === "number") {
+              lSlot.setCount = rSlot.setCount;
+            } else {
+              delete lSlot.setCount;
+            }
             lSlot.logsUpdatedAt = rSlot.logsUpdatedAt;
           }
         }

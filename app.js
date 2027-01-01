@@ -333,6 +333,10 @@ function renderHabitRow(h, dateKey) {
   `;
 }
 
+function getTargetSets(rec, slot, pInfo) {
+  return typeof rec?.setCount === "number" ? Math.max(1, rec.setCount) : slot.setsByMode[pInfo.setMode];
+}
+
 function getWeekWorkoutStats(dateKey, split) {
   if (!split) return { doneSets: 0, totalSets: 0 };
   const cNum = state.settings.activeCycle || 1;
@@ -341,8 +345,8 @@ function getWeekWorkoutStats(dateKey, split) {
   let doneSets = 0;
   let totalSets = 0;
   for (const slot of split.slots) {
-    const targetSets = slot.setsByMode[pInfo.setMode];
     const rec = ensureSlotRecord(cNum, wNum, slot);
+    const targetSets = getTargetSets(rec, slot, pInfo);
     totalSets += targetSets;
     for (let i = 0; i < targetSets; i++) {
       if (rec.sets[i]?.done) doneSets += 1;
@@ -616,7 +620,7 @@ function renderGym() {
 
   const cardsHtml = daySplit.slots.map((slot) => {
     const rec = ensureSlotRecord(cNum, wNum, slot);
-    const targetSets = slot.setsByMode[pInfo.setMode];
+    const targetSets = getTargetSets(rec, slot, pInfo);
     const options = getSlotOptions(slot.category, rec.exercise);
     const videoUrl = findVideoForExercise(slot.category, rec.exercise);
     const prevSummary = getPreviousWeekSummary(cNum, wNum, slot);
@@ -657,6 +661,7 @@ function renderGym() {
             <span class="num-unit">reps</span>
           </div>
           <button class="set-check-btn ${s.done ? "done" : ""}" type="button" aria-label="Complete set ${idx + 1}">✓</button>
+          <button class="set-del-btn" type="button" ${targetSets <= 1 ? "disabled" : ""} aria-label="Delete set ${idx + 1}">×</button>
         </div>
       `;
     }).join("");
@@ -679,6 +684,7 @@ function renderGym() {
         </select>
         ${prevSummary ? `<div class="prev-ref">${prevSummary}</div>` : ""}
         <div class="sets-grid">${setsHtml}</div>
+        <button class="add-set-btn" data-slot-id="${slot.slotId}" type="button">+ Add Set</button>
       </section>
     `;
   }).join("");
@@ -824,12 +830,28 @@ function renderGym() {
     };
   });
 
+  gymView.querySelectorAll(".add-set-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const slotId = btn.dataset.slotId;
+      const slot = daySplit.slots.find((s) => s.slotId === slotId);
+      const rec = ensureSlotRecord(cNum, wNum, slot);
+      const currentCount = getTargetSets(rec, slot, pInfo);
+      while (rec.sets.length < currentCount) rec.sets.push({ weight: "", reps: "", done: false });
+      const prevWeight = rec.sets[currentCount - 1]?.weight || "";
+      rec.sets.push({ weight: prevWeight, reps: "", done: false });
+      rec.setCount = currentCount + 1;
+      rec.logsUpdatedAt = Date.now();
+      saveState(true);
+      renderGym();
+    };
+  });
+
   gymView.querySelectorAll(".set-row").forEach((row) => {
     const slotId = row.dataset.slotId;
     const setIdx = Number(row.dataset.setIdx);
     const slot = daySplit.slots.find((s) => s.slotId === slotId);
     const rec = ensureSlotRecord(cNum, wNum, slot);
-    const targetSets = slot.setsByMode[pInfo.setMode];
+    const targetSets = getTargetSets(rec, slot, pInfo);
 
     const ensureSetObj = (i) => {
       while (rec.sets.length <= i) rec.sets.push({ weight: "", reps: "", done: false });
@@ -839,6 +861,18 @@ function renderGym() {
     const weightInput = row.querySelector(".weight-input");
     const repsInput = row.querySelector(".reps-input");
     const checkBtn = row.querySelector(".set-check-btn");
+    const delBtn = row.querySelector(".set-del-btn");
+
+    delBtn.onclick = () => {
+      const currentCount = getTargetSets(rec, slot, pInfo);
+      if (currentCount <= 1) return;
+      while (rec.sets.length < currentCount) rec.sets.push({ weight: "", reps: "", done: false });
+      rec.sets.splice(setIdx, 1);
+      rec.setCount = currentCount - 1;
+      rec.logsUpdatedAt = Date.now();
+      saveState(true);
+      renderGym();
+    };
 
     weightInput.oninput = () => {
       const sObj = ensureSetObj(setIdx);
