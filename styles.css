@@ -515,6 +515,26 @@ button {
   margin-bottom: 8px;
 }
 
+.overload-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  margin-bottom: 9px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(255, 159, 10, 0.35);
+  color: #fcd34d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.overload-badge.hit {
+  background: var(--accent-soft);
+  border-color: rgba(48, 209, 88, 0.4);
+  color: #6ee7b7;
+}
+
 .sets-grid {
   display: flex;
   flex-direction: column;

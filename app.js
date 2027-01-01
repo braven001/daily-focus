@@ -297,8 +297,50 @@ function formatRest(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+let audioCtx = null;
+
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch {
+    // ignore audio restrictions
+  }
+}
+
+function triggerRestDoneFeedback() {
+  try {
+    if (navigator.vibrate) navigator.vibrate([220, 100, 220]);
+  } catch {
+    // ignore unsupported vibration
+  }
+  try {
+    if (!audioCtx) unlockAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    [880, 1174.66].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      gain.gain.setValueAtTime(0.001, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.25);
+    });
+  } catch {
+    // ignore audio errors
+  }
+}
+
 function startRestTimer(seconds) {
   if (!seconds || seconds <= 0) return;
+  unlockAudio();
   clearInterval(restInterval);
   restRemaining = seconds;
   restTimeText.textContent = formatRest(restRemaining);
@@ -308,6 +350,7 @@ function startRestTimer(seconds) {
     if (restRemaining <= 0) {
       clearInterval(restInterval);
       restBar.classList.add("hidden");
+      triggerRestDoneFeedback();
       showToast("Rest done — next set!");
       return;
     }
@@ -523,6 +566,32 @@ function renderToday() {
   }
 }
 
+function parseTopRep(repRange) {
+  const nums = String(repRange || "").match(/\d+/g);
+  if (!nums || !nums.length) return 0;
+  return Number(nums[nums.length - 1]) || 0;
+}
+
+function getOverloadBadge(cycleNum, weekNum, slot, rec, targetSets) {
+  if (weekNum < 3 || weekNum > 6) return "";
+  const topRep = parseTopRep(slot.repRange);
+  if (!topRep) return "";
+
+  const currSets = (rec?.sets || []).slice(0, targetSets);
+  if (currSets.length >= targetSets && currSets.every((s) => s.done && Number(s.reps) >= topRep)) {
+    return `<div class="overload-badge hit">🏆 Hit ${topRep} reps on all sets — add +2.5 kg next week!</div>`;
+  }
+
+  const prevRec = state.cycles?.[String(cycleNum)]?.weeks?.[String(weekNum - 1)]?.slots?.[slot.slotId];
+  if (prevRec && prevRec.exercise === rec.exercise && Array.isArray(prevRec.sets)) {
+    const prevFilled = prevRec.sets.filter((s) => Number(s.reps) > 0);
+    if (prevFilled.length > 0 && prevFilled.every((s) => Number(s.reps) >= topRep)) {
+      return `<div class="overload-badge">⚡ Hit top reps last week — try +2.5 kg today!</div>`;
+    }
+  }
+  return "";
+}
+
 function getPreviousWeekSummary(cycleNum, weekNum, slot) {
   if (weekNum <= 1) return "";
   const prevRec = state.cycles?.[String(cycleNum)]?.weeks?.[String(weekNum - 1)]?.slots?.[slot.slotId];
@@ -624,6 +693,7 @@ function renderGym() {
     const options = getSlotOptions(slot.category, rec.exercise);
     const videoUrl = findVideoForExercise(slot.category, rec.exercise);
     const prevSummary = getPreviousWeekSummary(cNum, wNum, slot);
+    const overloadBadgeHtml = getOverloadBadge(cNum, wNum, slot, rec, targetSets);
     const restSec = getSlotRestSec(slot);
     const isEditingRest = editingRestSlotId === slot.slotId;
 
@@ -683,6 +753,7 @@ function renderGym() {
           ${optionsHtml}
         </select>
         ${prevSummary ? `<div class="prev-ref">${prevSummary}</div>` : ""}
+        ${overloadBadgeHtml}
         <div class="sets-grid">${setsHtml}</div>
         <button class="add-set-btn" data-slot-id="${slot.slotId}" type="button">+ Add Set</button>
       </section>
@@ -920,6 +991,9 @@ function renderGym() {
         }
       }
       saveState(true);
+      if (wNum >= 3 && wNum <= 6) {
+        renderGym();
+      }
     };
   });
 }

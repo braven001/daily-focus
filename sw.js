@@ -1,4 +1,4 @@
-const CACHE_NAME = "daily-focus-v8";
+const CACHE_NAME = "daily-focus-v9";
 const ASSETS = [
   "./",
   "./index.html",
