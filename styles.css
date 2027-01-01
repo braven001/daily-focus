@@ -1,18 +1,21 @@
 :root {
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-2: #1a2436;
-  --border: #263248;
-  --text: #f1f5f9;
+  --bg: #050811;
+  --surface: #121826;
+  --surface-2: #1b2336;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #f8fafc;
   --muted: #94a3b8;
-  --accent: #10b981;
-  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent: #30d158;
+  --accent-soft: rgba(48, 209, 88, 0.15);
   --blue: #38bdf8;
   --blue-soft: rgba(56, 189, 248, 0.14);
-  --amber: #f59e0b;
-  --amber-soft: rgba(245, 158, 11, 0.14);
-  --danger: #f87171;
-  --radius: 16px;
+  --amber: #ff9f0a;
+  --amber-soft: rgba(255, 159, 10, 0.15);
+  --danger: #ff453a;
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -24,9 +27,10 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  background: radial-gradient(circle at 50% -10%, #101b33 0%, var(--bg) 55%);
+  background-attachment: fixed;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 15px;
   line-height: 1.4;
   min-height: 100dvh;
@@ -44,18 +48,28 @@ button {
 }
 
 .app-shell {
-  max-width: 720px;
+  max-width: 820px;
   margin: 0 auto;
-  padding: 14px 14px calc(92px + var(--safe-bottom));
+  padding: 16px 14px calc(104px + var(--safe-bottom));
 }
 
 /* Header */
 .topbar {
+  position: sticky;
+  top: 10px;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: rgba(18, 24, 38, 0.78);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
 
 .brand {
@@ -119,13 +133,14 @@ button {
   color: #fca5a5;
 }
 
-/* Cards */
+/* Bento Cards */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px;
-  margin-bottom: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
 }
 
 .card-head {
@@ -133,16 +148,17 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 .mini-btn {
@@ -218,26 +234,31 @@ button {
 .habit-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
 }
 
 .habit-row {
   width: 100%;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 12px;
-  border-radius: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   text-align: left;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.habit-row:active {
+  transform: scale(0.985);
 }
 
 .habit-row.done {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(48, 209, 88, 0.12);
+  border-color: rgba(48, 209, 88, 0.36);
 }
 
 .habit-left {
@@ -404,29 +425,31 @@ button {
 .day-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .day-tab {
-  padding: 8px 4px;
-  border-radius: 11px;
+  min-height: 48px;
+  padding: 9px 6px;
+  border-radius: 15px;
   background: var(--surface);
   border: 1px solid var(--border);
   text-align: center;
   font-size: 12px;
   color: var(--muted);
+  box-shadow: var(--shadow);
 }
 
 .day-tab strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--text);
 }
 
 .day-tab.active {
   background: var(--blue-soft);
-  border-color: rgba(56, 189, 248, 0.5);
+  border-color: rgba(56, 189, 248, 0.55);
 }
 
 .day-tab.active strong {
@@ -438,8 +461,9 @@ button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 13px;
-  margin-bottom: 11px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
 }
 
 .ex-top {
@@ -895,6 +919,25 @@ button {
 
 .swipe-in-right {
   animation: slideFromRight 150ms ease-out;
+}
+
+/* MacBook / Desktop Bento Grid */
+@media (min-width: 740px) {
+  #todayView:not(.hidden) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+
+  #todayView > .card {
+    margin-bottom: 0;
+  }
+
+  #todayView > .card:nth-child(1),
+  #todayView > .card:nth-child(3) {
+    grid-column: 1 / -1;
+  }
 }
 
 .hidden {
