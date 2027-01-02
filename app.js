@@ -11,6 +11,7 @@ import {
 } from "./sync.js";
 
 const STATE_KEY = "df_state_v1";
+const REST_END_KEY = "df_rest_end_v1";
 
 function localDateKey(d = new Date()) {
   const y = d.getFullYear();
@@ -96,6 +97,7 @@ let selectedGymDayKey = todaySplit ? todaySplit.dayKey : "mon";
 
 let restInterval = null;
 let restRemaining = 0;
+let restEndTime = 0;
 let pushTimer = null;
 let toastTimer = null;
 let editingRestSlotId = null;
@@ -338,24 +340,52 @@ function triggerRestDoneFeedback() {
   }
 }
 
+function clearRestTimer() {
+  clearInterval(restInterval);
+  restInterval = null;
+  restEndTime = 0;
+  restRemaining = 0;
+  localStorage.removeItem(REST_END_KEY);
+  restBar.classList.add("hidden");
+}
+
+function tickRestTimer(notifyWhenDone = true) {
+  if (!restEndTime) return;
+  const remaining = Math.ceil((restEndTime - Date.now()) / 1000);
+  if (remaining <= 0) {
+    clearRestTimer();
+    if (notifyWhenDone) {
+      triggerRestDoneFeedback();
+      showToast("Rest done — next set!");
+    }
+    return;
+  }
+  restRemaining = remaining;
+  restTimeText.textContent = formatRest(remaining);
+  restBar.classList.remove("hidden");
+}
+
 function startRestTimer(seconds) {
   if (!seconds || seconds <= 0) return;
   unlockAudio();
   clearInterval(restInterval);
-  restRemaining = seconds;
-  restTimeText.textContent = formatRest(restRemaining);
-  restBar.classList.remove("hidden");
-  restInterval = setInterval(() => {
-    restRemaining -= 1;
-    if (restRemaining <= 0) {
-      clearInterval(restInterval);
-      restBar.classList.add("hidden");
-      triggerRestDoneFeedback();
-      showToast("Rest done — next set!");
-      return;
-    }
-    restTimeText.textContent = formatRest(restRemaining);
-  }, 1000);
+  restEndTime = Date.now() + seconds * 1000;
+  localStorage.setItem(REST_END_KEY, String(restEndTime));
+  tickRestTimer(false);
+  restInterval = setInterval(() => tickRestTimer(true), 250);
+}
+
+function resumeRestTimerIfRunning() {
+  const savedEnd = Number(localStorage.getItem(REST_END_KEY) || 0);
+  if (!savedEnd) return;
+  if (savedEnd <= Date.now()) {
+    localStorage.removeItem(REST_END_KEY);
+    return;
+  }
+  restEndTime = savedEnd;
+  clearInterval(restInterval);
+  tickRestTimer(false);
+  restInterval = setInterval(() => tickRestTimer(true), 250);
 }
 
 function renderHabitRow(h, dateKey) {
@@ -1064,16 +1094,19 @@ navToday.onclick = () => switchTab("today");
 navGym.onclick = () => switchTab("gym");
 
 document.getElementById("restMinusBtn").onclick = () => {
-  restRemaining = Math.max(5, restRemaining - 15);
-  restTimeText.textContent = formatRest(restRemaining);
+  if (!restEndTime) return;
+  restEndTime = Math.max(Date.now() + 5000, restEndTime - 15000);
+  localStorage.setItem(REST_END_KEY, String(restEndTime));
+  tickRestTimer(false);
 };
 document.getElementById("restPlusBtn").onclick = () => {
-  restRemaining += 15;
-  restTimeText.textContent = formatRest(restRemaining);
+  if (!restEndTime) return;
+  restEndTime += 15000;
+  localStorage.setItem(REST_END_KEY, String(restEndTime));
+  tickRestTimer(false);
 };
 document.getElementById("restSkipBtn").onclick = () => {
-  clearInterval(restInterval);
-  restBar.classList.add("hidden");
+  clearRestTimer();
 };
 
 // Sync Modal events
@@ -1193,17 +1226,32 @@ if (window.location.hash.includes("#pair=")) {
   }
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && syncConfig.url) {
+function handleReturnToApp() {
+  if (restEndTime) {
+    tickRestTimer(true);
+  } else {
+    resumeRestTimerIfRunning();
+  }
+  if (syncConfig.url) {
     pullNow(true);
   }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    handleReturnToApp();
+  }
 });
+
+window.addEventListener("focus", handleReturnToApp);
+window.addEventListener("pageshow", handleReturnToApp);
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
 renderAll();
+resumeRestTimerIfRunning();
 if (syncConfig.url) {
   pullNow(true);
 }
